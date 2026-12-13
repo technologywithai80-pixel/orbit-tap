@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orbit Tap — International Space Explorer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&display=swap');
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #090d1f 65%, #050814 100%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 78vh;
+      min-height: 460px;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.72);
+      background: #050815;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    @keyframes mathPop {
+      0% { transform: scale(1.16); border-color: #fde047; }
+      100% { transform: scale(1); border-color: rgba(56, 189, 248, 0.45); }
+    }
+    .math-pop {
+      animation: mathPop 0.35s ease-out;
+    }
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      18% { transform: scale(1.18); }
+      35% { transform: scale(1); }
+      52% { transform: scale(1.14); }
+      70% { transform: scale(1); }
+    }
+    .heart-beat {
+      display: inline-block;
+      animation: heartbeat 1.4s ease-in-out infinite;
+    }
+  </style>
+  <script src="admob-config.js"></script>
+</head>
+<body class="p-2 sm:p-3">
+
+  <div class="w-full max-w-4xl flex flex-col gap-1.5">
+    <!-- Ultra-Compact Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-700/60 rounded-xl px-3 py-1.5 backdrop-blur">
+      <div class="flex items-center gap-2">
+        <span class="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-amber-300 via-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">ORBIT TAP</span>
+        <span id="level-clear-badge" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">LVL 1 CLEAR ✓</span>
+        <span id="level-badge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">LVL 1</span>
+        <span id="streak-badge" class="hidden text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300 border border-amber-400/40">🔥 x2</span>
+      </div>
+
+      <!-- Compact Stats Inline -->
+      <div class="flex items-center gap-2 text-xs font-extrabold">
+        <span class="text-amber-300">Best: <span id="best-val">0</span></span>
+        <span id="timer-pill" class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200">⏱️ <span id="timer-val">01:30 / 01:30</span></span>
+        <span id="chances-val" class="heart-beat text-sm leading-none">❤️❤️❤️</span>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button id="pause-btn" class="px-2 h-7 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[11px] font-bold text-amber-200 transition" title="Pause / Resume (P)">⏸️ Pause</button>
+        <button id="lang-btn" class="px-2 h-7 rounded-lg bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-500/50 text-[11px] font-bold text-indigo-100 transition" title="Switch Labels">EN+हिं</button>
+        <button id="sound-btn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/50 flex items-center justify-center text-xs transition" title="Toggle Sound">🔊</button>
+        <button id="restart-btn" class="px-2 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-[11px] font-bold text-slate-200 transition">Reset</button>
+      </div>
+    </div>
+
+    <!-- Slim Level Goal + Active Spacecraft Strip -->
+    <div class="bg-slate-900/70 border border-slate-700/50 rounded-xl px-3 py-1.5">
+      <div class="flex flex-wrap justify-between items-center text-[11px] font-bold gap-1 mb-1">
+        <span class="text-cyan-200">On: <span id="current-planet-name" class="text-amber-300">Sun / सूर्य ☀️</span></span>
+        <span class="text-fuchsia-300 truncate" id="mission-craft-label">🚀 Craft: Aryabhata (ISRO 🇮🇳)</span>
+        <span class="text-slate-200">Goal: <span id="lvl-pts">0</span>/<span id="lvl-target">100</span> (<span id="lvl-num">1</span>)</span>
+      </div>
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="lvl-bar" class="h-full bg-gradient-to-r from-amber-400 via-cyan-400 to-fuchsia-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Main Area: Large Space Canvas + Compact Planet Checklist -->
+    <div class="flex flex-col md:flex-row gap-2 items-stretch">
+    <div id="canvas-wrap" class="flex-1">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Side Mission / Historic Country Description Card (Top-Left) -->
+      <div id="fact-pill" class="pointer-events-none absolute top-2.5 left-2.5 max-w-[55%] bg-slate-950/85 border border-emerald-400/40 rounded-xl px-3 py-2 text-[11px] leading-snug text-emerald-100 shadow-lg backdrop-blur-sm">
+        <div id="fact-title" class="font-extrabold text-amber-300 mb-0.5">🇮🇳 ISRO • Aryabhata (1975)</div>
+        <div id="fact-desc" class="text-slate-200">India's first satellite in space!</div>
+      </div>
+
+      <!-- Math Score Display Board + Speedometer (Top-Right Corner) -->
+      <div class="pointer-events-none absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5">
+        <div id="math-board" class="bg-slate-950/85 border-2 border-sky-400/45 rounded-xl px-3 py-1.5 text-right shadow-lg backdrop-blur-sm">
+          <div class="flex items-center justify-between gap-3 text-[10px] uppercase tracking-wider text-sky-300 font-extrabold">
+            <span>Score Board</span>
+            <span class="text-white">Score: <span id="score-val" class="text-emerald-300">0</span></span>
+          </div>
+          <div id="math-eq" class="text-base sm:text-lg font-black text-amber-300 tracking-tight">0 + 0 = 0</div>
+          <div class="text-[11px] font-bold text-purple-300 mt-0.5 border-t border-slate-700/70 pt-0.5">
+            Bonus: +<span id="bonus-val">0</span> <span class="text-[9px] text-emerald-300">(5 = +1❤️ / +10s)</span>
+          </div>
+        </div>
+        <div id="speed-pill" class="hidden bg-slate-950/85 border border-fuchsia-400/45 rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-fuchsia-300 shadow backdrop-blur-sm">
+          ⚡ Speed: <span id="speed-val">28,000</span> km/h
+        </div>
+      </div>
+
+      <!-- Time-Up Retry Timer Banner (Non-blocking, score keeps counting!) -->
+      <div id="timeup-bar" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 bg-rose-950/90 border border-rose-400/60 rounded-xl px-3.5 py-2 text-center shadow-xl backdrop-blur flex items-center gap-3 z-20">
+        <span class="text-xs font-bold text-rose-200">⏱️ Level Time Up! Score still counts.</span>
+        <button id="retry-timer-btn" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition">Retry Timer 🔄</button>
+      </div>
+
+      <!-- Level Complete Celebration Banner -->
+      <div id="level-banner" class="pointer-events-none hidden absolute inset-x-6 top-1/3 -translate-y-1/2 bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-cyan-600/95 border-2 border-amber-300 rounded-2xl px-4 py-3 text-center shadow-2xl backdrop-blur">
+        <div class="text-xs font-extrabold uppercase tracking-widest text-amber-200">🎉 Congratulations! 🎉</div>
+        <div id="level-banner-title" class="text-xl sm:text-2xl font-black text-white mt-0.5">LEVEL 1 COMPLETE!</div>
+        <div id="level-banner-sub" class="text-xs font-bold text-emerald-100 mt-0.5">Beat the clock! Starting Level 2 🚀</div>
+      </div>
+
+      <!-- Pause Info Banner (Non-blocking at bottom so planets & flags stay clear!) -->
+      <div id="pause-banner" class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 bg-slate-950/90 border-2 border-amber-400/70 rounded-2xl px-4 py-2 text-center shadow-2xl backdrop-blur flex items-center gap-3 z-20">
+        <span class="text-xs font-bold text-amber-200">⏸️ Paused — Read Distance, Flags &amp; Info</span>
+        <button id="resume-btn" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">▶️ Resume</button>
+      </div>
+
+      <!-- Beginner Tap Hint -->
+      <div id="tap-hint" class="pointer-events-none absolute bottom-3 left-4 right-4 text-center text-xs font-bold text-cyan-100 animate-pulse bg-slate-950/75 rounded-full py-1.5 px-3 border border-cyan-400/35">
+        👆 Tap when the arrow turns GOLD &amp; points at the next planet!
+      </div>
+    </div>
+
+    <!-- Compact Solar System Checklist (Strikethrough + Country Flags) -->
+    <div class="w-full md:w-48 bg-slate-900/75 border border-slate-700/60 rounded-2xl p-2.5 flex flex-col gap-1.5 backdrop-blur">
+      <div class="text-[10px] uppercase tracking-wider text-cyan-300 font-extrabold flex items-center justify-between">
+        <span>🪐 Planet Tour</span>
+        <span id="tour-count" class="text-amber-300">0/10</span>
+      </div>
+      <div id="planet-checklist" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-1 gap-1 text-[11px]"></div>
+    </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-xs w-full text-center shadow-2xl">
+      <div id="modal-emoji" class="text-5xl mb-2">🚀</div>
+      <h2 id="modal-title" class="text-2xl font-black text-amber-300 mb-1">Great Space Mission!</h2>
+      <div id="modal-stats" class="hidden grid grid-cols-2 gap-1.5 bg-slate-800/75 border border-slate-700 rounded-xl p-2.5 my-3 text-left text-xs">
+        <div><span class="text-slate-400">Time Limit:</span> <span id="stat-limit" class="font-extrabold text-white">01:30</span></div>
+        <div><span class="text-slate-400">Completed In:</span> <span id="stat-taken" class="font-extrabold text-emerald-300">00:45</span></div>
+        <div><span class="text-slate-400">Planet Hits:</span> <span id="stat-hits" class="font-extrabold text-cyan-300">10</span></div>
+        <div><span class="text-slate-400">Bonus:</span> <span id="stat-bonus" class="font-extrabold text-purple-300">+0</span></div>
+        <div class="col-span-2"><span class="text-slate-400">Chances Left:</span> <span id="stat-chances" class="font-extrabold text-rose-300">❤️❤️❤️ (0 used)</span></div>
+      </div>
+      <p id="modal-desc" class="text-sm text-slate-300 mb-4">You reached Level 1 with 0 points!</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="ad-revive-btn" class="hidden w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 font-extrabold text-slate-950 shadow-lg transition">🎬 Watch Ad for +2 Chances (Demo)</button>
+        <button id="modal-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 font-bold text-white shadow-lg transition">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('canvas-wrap');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const tapHint = document.getElementById('tap-hint');
+    const mathBoard = document.getElementById('math-board');
+    const mathEqEl = document.getElementById('math-eq');
+    const factTitleEl = document.getElementById('fact-title');
+    const factDescEl = document.getElementById('fact-desc');
+    const checklistEl = document.getElementById('planet-checklist');
+    const tourCountEl = document.getElementById('tour-count');
+    const FLAG_EMOJI = { IN: '🇮🇳', US: '🇺🇸', RU: '🇷🇺', EU: '🇪🇺', JP: '🇯🇵', CN: '🇨🇳' };
+    const timerValEl = document.getElementById('timer-val');
+    const timerPillEl = document.getElementById('timer-pill');
+    const timeupBarEl = document.getElementById('timeup-bar');
+
+    // 10 International Space Missions (ISRO, NASA, Roscosmos, JAXA, ESA, CNSA)
+    const MISSIONS = [
+      { level: 1,  name: 'Aryabhata',          agency: 'ISRO 🇮🇳',      flag: 'IN',  color: '#fb923c', desc: 'ISRO (1975): India’s 1st satellite in orbit!' },
+      { level: 2,  name: 'Vostok 1',           agency: 'USSR 🇷🇺',      flag: 'RU',  color: '#ef4444', desc: '1961: Yuri Gagarin, 1st human in space!' },
+      { level: 3,  name: 'Apollo 11',          agency: 'NASA 🇺🇸',      flag: 'US',  color: '#38bdf8', desc: 'NASA (1969): Armstrong & Aldrin walked on Moon!' },
+      { level: 4,  name: 'Chandrayaan-3',      agency: 'ISRO 🇮🇳',      flag: 'IN',  color: '#facc15', desc: 'ISRO (2023): 1st landing at Moon South Pole!' },
+      { level: 5,  name: 'Mangalyaan (MOM)',   agency: 'ISRO 🇮🇳',      flag: 'IN',  color: '#f87171', desc: 'ISRO (2014): 1st Asian craft to reach Mars!' },
+      { level: 6,  name: 'Hayabusa2',          agency: 'JAXA 🇯🇵',      flag: 'JP',  color: '#f472b6', desc: 'Japan (2018): Collected samples from an asteroid!' },
+      { level: 7,  name: 'Cassini-Huygens',    agency: 'ESA/NASA 🇪🇺',  flag: 'EU',  color: '#fde047', desc: 'ESA & NASA: Explored Saturn & Titan!' },
+      { level: 8,  name: 'Tianwen-1',          agency: 'CNSA 🇨🇳',      flag: 'CN',  color: '#fb7185', desc: 'China (2021): Zhurong rover landed on Mars!' },
+      { level: 9,  name: 'Aditya-L1',          agency: 'ISRO 🇮🇳',      flag: 'IN',  color: '#fbbf24', desc: 'ISRO (2023): Studying the Sun’s corona & wind!' },
+      { level: 10, name: 'James Webb (JWST)',  agency: 'NASA/ESA 🇺🇸',  flag: 'US',  color: '#a78bfa', desc: 'Deep-space telescope viewing earliest galaxies!' }
+    ];
+
+    // Solar System Bodies with Historic Country Flags & Educational Descriptions
+    const SOLAR_BODIES = [
+      { id: 'sun',     en: 'Sun',     hi: 'सूर्य',    emoji: '☀️', baseR: 32, core: '#fde047', rim: '#ea580c', glow: '#facc15',
+        historicFlag: 'IN', flagMission: 'Aditya-L1', distNext: '57.9M km', distKm: 57.9,
+        satellites: [{ name: 'Aditya-L1', flag: '🇮🇳' }, { name: 'Parker Solar', flag: '🇺🇸' }],
+        historicInfo: '🇮🇳 India (Aditya-L1) & 🇺🇸 NASA (Parker) study the Sun!' },
+      { id: 'mercury', en: 'Mercury', hi: 'बुध',     emoji: '🪨', baseR: 21, core: '#cbd5e1', rim: '#64748b', glow: '#94a3b8',
+        historicFlag: 'EU', flagMission: 'BepiColombo', distNext: '50.2M km', distKm: 50.2,
+        satellites: [{ name: 'BepiColombo', flag: '🇪🇺' }],
+        historicInfo: '🇪🇺 ESA & 🇯🇵 Japan sent BepiColombo to Mercury!' },
+      { id: 'venus',   en: 'Venus',   hi: 'शुक्र',    emoji: '🌕', baseR: 24, core: '#fcd34d', rim: '#b45309', glow: '#f59e0b',
+        historicFlag: 'RU', flagMission: 'Venera 7', distNext: '41.4M km', distKm: 41.4,
+        satellites: [{ name: 'Akatsuki', flag: '🇯🇵' }],
+        historicInfo: '🇷🇺 USSR Venera 7 (1970): 1st craft to land on Venus!' },
+      { id: 'earth',   en: 'Earth',   hi: 'पृथ्वी',   emoji: '🌍', baseR: 26, core: '#38bdf8', rim: '#1d4ed8', glow: '#60a5fa',
+        historicFlag: 'IN', flagMission: 'Gaganyaan', distNext: '384,400 km', distKm: 0.38,
+        satellites: [{ name: 'ISS Lab', flag: '🌍' }, { name: 'INSAT-3D', flag: '🇮🇳' }],
+        historicInfo: '🌍 Home planet! 🇮🇳 INSAT-3D & 🌍 ISS orbit Earth.' },
+      { id: 'moon',    en: 'Moon',    hi: 'चंद्रमा',   emoji: '🌙', baseR: 20, core: '#e2e8f0', rim: '#94a3b8', glow: '#cbd5e1',
+        historicFlag: 'IN', flagMission: 'Chandrayaan-3', distNext: '78.3M km', distKm: 78.3,
+        satellites: [{ name: 'Chandrayaan-2', flag: '🇮🇳' }, { name: 'LRO', flag: '🇺🇸' }],
+        historicInfo: '🇮🇳 Chandrayaan-3, 🇺🇸 Apollo 11, 🇷🇺 Luna & 🇨🇳 Chang’e landed!' },
+      { id: 'mars',    en: 'Mars',    hi: 'मंगल',    emoji: '🔴', baseR: 23, core: '#f87171', rim: '#991b1b', glow: '#ef4444',
+        historicFlag: 'IN', flagMission: 'Mangalyaan', distNext: '550M km', distKm: 550,
+        satellites: [{ name: 'Mangalyaan', flag: '🇮🇳' }, { name: 'Hope Probe', flag: '🇦🇪' }],
+        historicInfo: '🇮🇳 Mangalyaan, 🇺🇸 Perseverance, 🇨🇳 Tianwen & 🇦🇪 Hope!' },
+      { id: 'jupiter', en: 'Jupiter', hi: 'बृहस्पति', emoji: '🟠', baseR: 31, core: '#fdba74', rim: '#9a3412', glow: '#fb923c',
+        historicFlag: 'US', flagMission: 'Juno (NASA)', distNext: '654M km', distKm: 654,
+        satellites: [{ name: 'Juno', flag: '🇺🇸' }],
+        historicInfo: '🇺🇸 NASA Juno & Voyager explored giant Jupiter!' },
+      { id: 'saturn',  en: 'Saturn',  hi: 'शनि',     emoji: '🪐', baseR: 27, core: '#fde68a', rim: '#a16207', glow: '#fbbf24',
+        historicFlag: 'EU', flagMission: 'Cassini', distNext: '1.44B km', distKm: 1440,
+        satellites: [{ name: 'Cassini', flag: '🇪🇺' }],
+        historicInfo: '🇪🇺 ESA & 🇺🇸 NASA Cassini-Huygens orbited Saturn!' },
+      { id: 'uranus',  en: 'Uranus',  hi: 'अरुण',    emoji: '🩵', baseR: 24, core: '#67e8f9', rim: '#0e7490', glow: '#22d3ee',
+        historicFlag: 'US', flagMission: 'Voyager 2', distNext: '1.62B km', distKm: 1620,
+        satellites: [{ name: 'Voyager 2', flag: '🇺🇸' }],
+        historicInfo: '🇺🇸 NASA Voyager 2 flew past icy Uranus in 1986!' },
+      { id: 'neptune', en: 'Neptune', hi: 'वरुण',    emoji: '🔵', baseR: 24, core: '#60a5fa', rim: '#1e3a8a', glow: '#3b82f6',
+        historicFlag: 'US', flagMission: 'Voyager 2', distNext: '1.41B km', distKm: 1410,
+        satellites: [{ name: 'Voyager 2', flag: '🇺🇸' }],
+        historicInfo: '🇺🇸 NASA Voyager 2 discovered Neptune’s supersonic winds!' },
+      { id: 'pluto',   en: 'Pluto',   hi: 'प्लूटो',   emoji: '❄️', baseR: 20, core: '#d8b4fe', rim: '#6b21a8', glow: '#c084fc',
+        historicFlag: 'US', flagMission: 'New Horizons', distNext: '5.9B km', distKm: 5900,
+        satellites: [{ name: 'New Horizons', flag: '🇺🇸' }],
+        historicInfo: '🇺🇸 NASA New Horizons revealed Pluto’s heart-shaped glacier!' }
+    ];
+
+    const GALAXY_COLORS = [
+      ['rgba(168, 85, 247, 0.25)', 'rgba(56, 189, 248, 0.09)'],
+      ['rgba(236, 72, 153, 0.22)', 'rgba(251, 191, 36, 0.08)'],
+      ['rgba(20, 184, 166, 0.22)', 'rgba(99, 102, 241, 0.09)']
+    ];
+
+    const SATELLITES_DATA = [
+      { name: 'INSAT-3D',  flag: '🇮🇳', country: 'India (ISRO)',    info: 'Weather & cyclone warning satellite!' },
+      { name: 'Hubble',    flag: '🇺🇸', country: 'USA (NASA)',      info: 'Famous space telescope capturing galaxies!' },
+      { name: 'GSAT-30',   flag: '🇮🇳', country: 'India (ISRO)',    info: 'Telecom & TV broadcast satellite!' },
+      { name: 'ISS Lab',   flag: '🌍', country: 'International',   info: 'Astronauts live & do science here!' },
+      { name: 'Galileo',   flag: '🇪🇺', country: 'Europe (ESA)',    info: 'European global navigation satellite!' },
+      { name: 'Himawari',  flag: '🇯🇵', country: 'Japan (JAXA)',    info: 'Tracks Asia-Pacific storms & clouds!' },
+      { name: 'BeiDou',    flag: '🇨🇳', country: 'China (CNSA)',    info: 'Global positioning & navigation satellite!' }
+    ];
+
+    let langMode = 'both';
+    const LANG_LABELS = { both: 'EN+हिं', en: 'EN', hi: 'हिं' };
+
+    let W = 480;
+    let H = 560;
+    let dpr = 1;
+
+    const LEVEL_TARGETS = [100, 200, 300, 400, 500, 600, 700, 900, 1200, 1500];
+    const LEVEL_TIMES   = [90,  85,  80,  75,  70,  65,  60,  55,  50,   45];
+
+    let score = 0;
+    let bonusScore = 0;
+    let bestScore = 0;
+    let level = 1;
+    let levelPrevTarget = 0;
+    let levelTarget = LEVEL_TARGETS[0];
+    let levelTimeLeft = LEVEL_TIMES[0];
+    let timerExpired = false;
+    let streak = 0;
+    let chances = 3;
+    let levelHits = 0;
+    let levelBonus = 0;
+    let chancesUsedInLevel = 0;
+    let soundOn = true;
+    let audioCtx = null;
+    let activeEngineNodes = null;
+    let introPlayed = false;
+    let isPaused = false;
+    let isLevelTransition = false;
+    let isGameOver = false;
+    let animId = null;
+
+    let cameraY = 0;
+    let targetCameraY = 0;
+    let wasAligned = false;
+
+    let bgStars = [];
+    let galaxies = [];
+    let blackHoles = [];
+    let fallingPhenomena = [];
+    let phenomenonTimer = 0;
+    let satellites = [];
+    let satTimer = 2.0;
+    let windStreaks = [];
+    let windActiveTimer = 0;
+    let windCooldown = 4;
+
+    let planets = [];
+    let collectibles = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    let player = {
+      state: 'orbit',
+      planetIdx: 0,
+      angle: -Math.PI / 2,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      trail: []
+    };
+
+    function getCurrentMission() {
+      return MISSIONS[Math.min(level - 1, MISSIONS.length - 1)];
+    }
+
+    function formatLabel(en, hi) {
+      if (langMode === 'en') return en;
+      if (langMode === 'hi') return hi;
+      return `${en} / ${hi}`;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function loadBest() {
+      try {
+        const s = localStorage.getItem('orbit_tap_best_v1');
+        if (s) bestScore = parseInt(s, 10) || 0;
+      } catch (e) {}
+    }
+
+    function saveBest() {
+      try {
+        localStorage.setItem('orbit_tap_best_v1', String(bestScore));
+      } catch (e) {}
+    }
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, dur = 0.1, type = 'sine', vol = 0.12, delay = 0) {
+      if (!soundOn || !audioCtx) return;
+      const start = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + dur);
+    }
+
+    function playSpaceIntroSound() {
+      if (!soundOn) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(65, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.45);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.5);
+
+      [880, 1174.66, 1318.5, 1760].forEach((f, i) => {
+        playTone(f, 0.16, 'sine', 0.09, 0.1 + i * 0.08);
+      });
+    }
+
+    function playAlignSound() {
+      if (!soundOn || !audioCtx) return;
+      playTone(660, 0.05, 'sine', 0.04);
+    }
+
+    function stopEngineSound() {
+      if (!activeEngineNodes) return;
+      try {
+        const now = audioCtx ? audioCtx.currentTime : 0;
+        if (activeEngineNodes.gain && audioCtx) {
+          activeEngineNodes.gain.gain.setTargetAtTime(0.0001, now, 0.03);
+        }
+        setTimeout(() => {
+          try {
+            if (activeEngineNodes && activeEngineNodes.noiseSrc) activeEngineNodes.noiseSrc.stop();
+            if (activeEngineNodes && activeEngineNodes.osc) activeEngineNodes.osc.stop();
+          } catch (e) {}
+          activeEngineNodes = null;
+        }, 90);
+      } catch (e) {
+        activeEngineNodes = null;
+      }
+    }
+
+    function startEngineSound() {
+      stopEngineSound();
+      if (!soundOn) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      // 1) Rocket Ignition BOOM!
+      const boomOsc = audioCtx.createOscillator();
+      const boomGain = audioCtx.createGain();
+      boomOsc.type = 'sine';
+      boomOsc.frequency.setValueAtTime(135, now);
+      boomOsc.frequency.exponentialRampToValueAtTime(38, now + 0.28);
+      boomGain.gain.setValueAtTime(0.28, now);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      boomOsc.connect(boomGain);
+      boomGain.connect(audioCtx.destination);
+      boomOsc.start(now);
+      boomOsc.stop(now + 0.3);
+
+      // 2) Continuous Level-Specific Rocket / Jet Engine Roar while flying!
+      const sr = audioCtx.sampleRate;
+      const buf = audioCtx.createBuffer(1, sr * 2, sr);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = buf;
+      noiseSrc.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      // Level 1-2: deep rocket rumble; 3-4: booster roar; 5-7: spaceplane jet; 8-10: starship warp!
+      filter.frequency.value = level >= 8 ? 520 : (level >= 5 ? 780 : (level >= 3 ? 420 : 280));
+      filter.Q.value = level >= 5 ? 1.8 : 1.1;
+
+      const osc = audioCtx.createOscillator();
+      osc.type = level >= 5 ? 'sawtooth' : 'triangle';
+      osc.frequency.value = level >= 8 ? 110 : (level >= 5 ? 165 : (level >= 3 ? 85 : 65));
+
+      const oscGain = audioCtx.createGain();
+      oscGain.gain.value = 0.045;
+
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.01, now);
+      masterGain.gain.linearRampToValueAtTime(0.14, now + 0.12);
+
+      noiseSrc.connect(filter);
+      filter.connect(masterGain);
+      osc.connect(oscGain);
+      oscGain.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      noiseSrc.start(now);
+      osc.start(now);
+      activeEngineNodes = { noiseSrc, osc, gain: masterGain };
+    }
+
+    function playJumpSound() {
+      if (!soundOn) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+      gain.gain.setValueAtTime(0.13, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+
+    function playLandSound() {
+      stopEngineSound();
+      if (!soundOn) return;
+      initAudio();
+      // Retro-thruster engine power-down + landing chime
+      const now = audioCtx.currentTime;
+      const engOsc = audioCtx.createOscillator();
+      const engGain = audioCtx.createGain();
+      engOsc.type = 'triangle';
+      engOsc.frequency.setValueAtTime(220 + level * 15, now);
+      engOsc.frequency.exponentialRampToValueAtTime(65, now + 0.25);
+      engGain.gain.setValueAtTime(0.13, now);
+      engGain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+      engOsc.connect(engGain);
+      engGain.connect(audioCtx.destination);
+      engOsc.start(now);
+      engOsc.stop(now + 0.27);
+
+      playTone(523.25, 0.14, 'sine', 0.1, 0.04);
+      playTone(659.25, 0.16, 'sine', 0.09, 0.09);
+    }
+
+    function playStarSparkleSound() {
+      if (!soundOn) return;
+      initAudio();
+      [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, idx) => {
+        playTone(f, 0.14, 'sine', 0.1, idx * 0.045);
+      });
+    }
+
+    function playShootingStarSound() {
+      if (!soundOn) return;
+      initAudio();
+      [880, 1174.66, 1479.98, 1760].forEach((f, idx) => {
+        playTone(f, 0.16, 'triangle', 0.1, idx * 0.04);
+      });
+    }
+
+    function playLevelUpSound() {
+      if (!soundOn) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.08, 0.16, 0.25, 0.38, 0.48];
+      notes.forEach((f, i) => {
+        playTone(f, i === 5 ? 0.35 : 0.16, 'triangle', 0.15, times[i]);
+        if (i === 3 || i === 5) playTone(f * 1.5, 0.25, 'sine', 0.08, times[i]);
+      });
+    }
+
+    function playRescueSound() {
+      if (!soundOn) return;
+      initAudio();
+      playTone(280, 0.14, 'sawtooth', 0.07, 0);
+      playTone(440, 0.2, 'triangle', 0.11, 0.09);
+    }
+
+    function playCelebrationHootAndClap() {
+      // Clean musical victory chime (no harsh noise)
+      playLevelUpSound();
+    }
+
+    function playPenaltySound() {
+      if (!soundOn) return;
+      initAudio();
+      playTone(190, 0.14, 'sawtooth', 0.14, 0);
+      playTone(130, 0.18, 'sawtooth', 0.14, 0.09);
+    }
+
+    function spawnFireworks() {
+      // Bright visible fireworks right on top of the screen & modal!
+      if (typeof confetti === 'function') {
+        const end = Date.now() + 2200;
+        (function frame() {
+          confetti({
+            particleCount: 6,
+            angle: 60,
+            spread: 60,
+            origin: { x: 0.1, y: 0.6 },
+            zIndex: 100
+          });
+          confetti({
+            particleCount: 6,
+            angle: 120,
+            spread: 60,
+            origin: { x: 0.9, y: 0.6 },
+            zIndex: 100
+          });
+          if (Date.now() < end) requestAnimationFrame(frame);
+        })();
+      }
+    }
+
+    let bannerTimeout = null;
+    function showLevelCompleteBanner(clearedLvl, nextLvl) {
+      const banner = document.getElementById('level-banner');
+      document.getElementById('level-banner-title').textContent = `LEVEL ${clearedLvl} COMPLETE!`;
+      document.getElementById('level-banner-sub').textContent = `Beat the clock! Starting Level ${nextLvl} 🚀`;
+      banner.classList.remove('hidden');
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2600);
+    }
+
+    function addBonusPoint() {
+      bonusScore += 1;
+      levelBonus += 1;
+      if (bonusScore % 5 === 0) {
+        if (chances < 3) {
+          chances++;
+          addFloatingText(player.x, player.y - 24, '🎁 5 Bonus = +1 ❤️ Chance!', '#34d399');
+        } else {
+          levelTimeLeft += 10;
+          addFloatingText(player.x, player.y - 24, '🎁 5 Bonus = +10s Time!', '#38bdf8');
+        }
+      }
+      updateHUD();
+    }
+
+    function checkLevelProgression() {
+      if (timerExpired) return;
+
+      if (level <= LEVEL_TARGETS.length && score >= levelTarget) {
+        const cleared = level;
+        stopEngineSound();
+        playLevelUpSound();
+        playCelebrationHootAndClap();
+        spawnFireworks();
+
+        if (level === LEVEL_TARGETS.length) {
+          isGameOver = true;
+          document.getElementById('modal-emoji').textContent = '🏆';
+          document.getElementById('modal-title').textContent = 'ALL 10 LEVELS COMPLETE!';
+          document.getElementById('ad-revive-btn').classList.add('hidden');
+          document.getElementById('modal-desc').textContent = `Congratulations! You conquered the entire Solar System with ${score} points!`;
+          document.getElementById('modal-btn').textContent = 'Play Again';
+          document.getElementById('modal-btn').onclick = resetGame;
+          modalOverlay.classList.remove('hidden');
+          modalOverlay.classList.add('flex');
+          return;
+        }
+
+        // Pause game & timer so player sees full Mission Report Card and clicks Play Next Level!
+        isLevelTransition = true;
+        const nextLvl = cleared + 1;
+        const totalTime = LEVEL_TIMES[cleared - 1];
+        const timeTaken = Math.max(1, totalTime - levelTimeLeft);
+        const nextTime = LEVEL_TIMES[nextLvl - 1];
+        const nextMission = MISSIONS[Math.min(nextLvl - 1, MISSIONS.length - 1)];
+
+        const clearBadge = document.getElementById('level-clear-badge');
+        clearBadge.textContent = `LVL ${cleared} CLEAR ✓`;
+        clearBadge.classList.remove('hidden');
+
+        document.getElementById('modal-emoji').textContent = '🏆';
+        document.getElementById('modal-title').textContent = `LEVEL ${cleared} COMPLETE!`;
+        document.getElementById('stat-limit').textContent = formatTime(totalTime);
+        document.getElementById('stat-taken').textContent = formatTime(timeTaken);
+        document.getElementById('stat-hits').textContent = String(levelHits);
+        document.getElementById('stat-bonus').textContent = `+${levelBonus}`;
+        document.getElementById('stat-chances').textContent = `${chances > 0 ? '❤️'.repeat(chances) : '0'} (${chancesUsedInLevel} used)`;
+        document.getElementById('modal-stats').classList.remove('hidden');
+        document.getElementById('ad-revive-btn').classList.add('hidden');
+        document.getElementById('modal-desc').textContent =
+          `Next: Level ${nextLvl} (${nextMission.name} • ${nextMission.agency}) — Reach ${LEVEL_TARGETS[nextLvl - 1]} pts in ${formatTime(nextTime)}.`;
+        const btn = document.getElementById('modal-btn');
+        btn.textContent = `Play Level ${nextLvl} ▶️`;
+        btn.onclick = () => {
+          level = nextLvl;
+          levelPrevTarget = levelTarget;
+          levelTarget = LEVEL_TARGETS[level - 1];
+          levelTimeLeft = LEVEL_TIMES[level - 1];
+          levelHits = 0;
+          levelBonus = 0;
+          chancesUsedInLevel = 0;
+          timerExpired = false;
+          isLevelTransition = false;
+          document.getElementById('modal-stats').classList.add('hidden');
+          timeupBarEl.classList.add('hidden');
+          modalOverlay.classList.add('hidden');
+          modalOverlay.classList.remove('flex');
+          updateHUD();
+        };
+        modalOverlay.classList.remove('hidden');
+        modalOverlay.classList.add('flex');
+      }
+    }
+
+    function addScoreWithMath(pts) {
+      const oldScore = score;
+      score += pts;
+      mathEqEl.textContent = `${oldScore} + ${pts} = ${score}`;
+      mathBoard.classList.remove('math-pop');
+      void mathBoard.offsetWidth;
+      mathBoard.classList.add('math-pop');
+
+      if (score > bestScore) {
+        bestScore = score;
+        saveBest();
+      }
+
+      checkLevelProgression();
+      updateHUD();
+    }
+
+    function resizeCanvas() {
+      const rect = wrap.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(280, rect.width);
+      H = Math.max(360, rect.height);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initSpaceBackdrop() {
+      bgStars = [];
+      for (let i = 0; i < 95; i++) {
+        bgStars.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 1.7 + 0.4,
+          alpha: Math.random() * 0.6 + 0.25,
+          twinkle: Math.random() * 0.03 + 0.01
+        });
+      }
+
+      galaxies = [];
+      for (let i = 0; i < 3; i++) {
+        const pair = GALAXY_COLORS[i % GALAXY_COLORS.length];
+        galaxies.push({
+          x: 60 + Math.random() * Math.max(40, W - 120),
+          y: (i / 3) * H + 50,
+          rx: 60 + Math.random() * 28,
+          ry: 26 + Math.random() * 14,
+          rot: Math.random() * Math.PI,
+          rotSpeed: (Math.random() - 0.5) * 0.22,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 7),
+          c1: pair[0],
+          c2: pair[1],
+          cooldown: 0,
+          en: i === 1 ? 'Nebula' : 'Galaxy',
+          hi: i === 1 ? 'नीहारिका' : 'आकाशगंगा'
+        });
+      }
+
+      blackHoles = [
+        { x: W * 0.16, y: H * 0.34, r: 19, rot: 0, vx: 5, cooldown: 0 }
+      ];
+    }
+
+    function spawnSatellite() {
+      const data = SATELLITES_DATA[Math.floor(Math.random() * SATELLITES_DATA.length)];
+      const fromLeft = Math.random() < 0.5;
+      const currP = planets[player.planetIdx];
+      const nextP = planets[player.planetIdx + 1];
+      const midY = (currP && nextP) ? (currP.y + nextP.y) / 2 + (Math.random() - 0.5) * 45 : cameraY + H * 0.45;
+      satellites.push({
+        data,
+        x: fromLeft ? -25 : W + 25,
+        y: midY,
+        vx: (fromLeft ? 1 : -1) * (42 + Math.random() * 26),
+        r: 13,
+        hit: false
+      });
+      // Update top-left info card with satellite knowledge when it enters!
+      factTitleEl.textContent = `🛰️ ${data.name} (${data.flag} ${data.country})`;
+      factDescEl.textContent = data.info;
+    }
+
+    function spawnFallingPhenomenon() {
+      const roll = Math.random();
+      let kind = 'shooting_star';
+      let en = 'Shooting Star';
+      let hi = 'टूटता तारा';
+      let r = 8;
+
+      if (roll < 0.30) {
+        kind = 'big_asteroid';
+        en = 'Big Asteroid';
+        hi = 'बड़ा क्षुद्रग्रह';
+        r = 22;
+      } else if (roll < 0.55) {
+        kind = 'meteor';
+        en = 'Meteor';
+        hi = 'उल्का';
+        r = 10;
+      } else if (roll < 0.78) {
+        kind = 'comet';
+        en = 'Comet';
+        hi = 'धूमकेतु';
+        r = 11;
+      }
+
+      const fromLeft = Math.random() < 0.5;
+      const startX = kind === 'big_asteroid' ? (40 + Math.random() * Math.max(40, W - 80)) : (fromLeft ? -25 : W + 25);
+      const startY = cameraY - 30 + Math.random() * (H * 0.4);
+      const speedX = kind === 'big_asteroid' ? (Math.random() - 0.5) * 32 : (fromLeft ? 1 : -1) * (95 + Math.random() * 65);
+      const speedY = kind === 'big_asteroid' ? (58 + Math.random() * 35) : (52 + Math.random() * 50);
+
+      fallingPhenomena.push({
+        kind, en, hi,
+        x: startX, y: startY,
+        vx: speedX, vy: speedY,
+        r, rot: Math.random() * Math.PI * 2,
+        hit: false, tail: []
+      });
+    }
+
+    function triggerSolarWind() {
+      windActiveTimer = 3.2;
+      windStreaks = [];
+      for (let i = 0; i < 26; i++) {
+        windStreaks.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          len: 30 + Math.random() * 50,
+          speed: 190 + Math.random() * 110,
+          alpha: 0.22 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function makePlanet(idx, prevPlanet) {
+      const body = SOLAR_BODIES[idx % SOLAR_BODIES.length];
+      const radius = body.baseR;
+      const orbitR = radius + 24;
+      // True distance-scaled gaps: Earth->Moon is close (~135px), outer planets are much farther (~220-385px)!
+      let gapY = 0;
+      if (idx > 0) {
+        const km = prevPlanet.body.distKm || 50;
+        // Logarithmic scale: 0.38M km -> ~135px, 50M km -> ~235px, 550M km -> ~310px, 1600M+ km -> ~370px
+        gapY = Math.round(145 + Math.log10(km + 0.6) * 65);
+      }
+      const y = idx === 0 ? H * 0.76 : prevPlanet.y - gapY;
+      const margin = orbitR + 28;
+      const x = idx === 0 ? W * 0.5 : margin + Math.random() * Math.max(40, W - margin * 2);
+      const dir = idx % 2 === 0 ? 1 : -1;
+      // Speed scales noticeably from Level 1 to Level 10!
+      const speed = (1.05 + Math.min(level - 1, 9) * 0.13) * dir;
+
+      // Planets already reached by historic missions display their country flag!
+      const orbitSats = (body.satellites || []).map((st, si) => ({
+        name: st.name,
+        flag: st.flag,
+        angle: si * Math.PI,
+        orbitDist: orbitR + 20 + si * 12,
+        speed: (si % 2 === 0 ? 0.85 : -0.65),
+        cooldown: 0
+      }));
+      const p = { idx, x, y, radius, orbitR, speed, body, flag: body.historicFlag || null, flagMission: body.flagMission || '', orbitSats };
+
+      if (idx > 0) {
+        collectibles.push({
+          x: (prevPlanet.x + x) / 2,
+          y: (prevPlanet.y + y) / 2,
+          r: 10,
+          collected: false,
+          pulse: Math.random() * Math.PI * 2
+        });
+      }
+      return p;
+    }
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.1 + Math.random() * 3.0;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color,
+          size: 2 + Math.random() * 3.2
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = '#fde047') {
+      floatingTexts.push({ x, y, text, color, life: 1 });
+    }
+
+    function updateHUD() {
+      const currPlanet = planets[player.planetIdx];
+      const mission = getCurrentMission();
+      document.getElementById('score-val').textContent = score;
+      document.getElementById('bonus-val').textContent = bonusScore;
+      document.getElementById('best-val').textContent = bestScore;
+      document.getElementById('level-badge').textContent = `LVL ${level}`;
+      document.getElementById('lvl-num').textContent = `LVL ${level}`;
+      document.getElementById('lvl-pts').textContent = score;
+      document.getElementById('lvl-target').textContent = levelTarget;
+      const span = Math.max(1, levelTarget - levelPrevTarget);
+      const pct = Math.min(100, Math.max(0, ((score - levelPrevTarget) / span) * 100));
+      document.getElementById('lvl-bar').style.width = `${pct}%`;
+      document.getElementById('chances-val').textContent = chances > 0 ? '❤️'.repeat(chances) : '💔';
+      document.getElementById('mission-craft-label').textContent = `🚀 Craft: ${mission.name} (${mission.agency})`;
+
+      const totalLvlTime = LEVEL_TIMES[Math.min(level - 1, LEVEL_TIMES.length - 1)];
+      timerValEl.textContent = `${formatTime(levelTimeLeft)} / ${formatTime(totalLvlTime)}`;
+      if (levelTimeLeft <= 15 && !timerExpired) {
+        timerPillEl.className = 'px-2 py-0.5 rounded-lg bg-rose-500/25 border border-rose-400/60 text-rose-200 animate-pulse';
+      } else {
+        timerPillEl.className = 'px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200';
+      }
+
+      const streakBadge = document.getElementById('streak-badge');
+      if (streak >= 2) {
+        streakBadge.textContent = `🔥 x${Math.min(3, streak)}`;
+        streakBadge.classList.remove('hidden');
+      } else {
+        streakBadge.classList.add('hidden');
+      }
+
+      if (currPlanet) {
+        document.getElementById('current-planet-name').textContent = `${formatLabel(currPlanet.body.en, currPlanet.body.hi)} ${currPlanet.body.emoji}`;
+        factTitleEl.textContent = `${currPlanet.body.emoji} ${formatLabel(currPlanet.body.en, currPlanet.body.hi)} • ${mission.name}`;
+        factDescEl.textContent = currPlanet.body.historicInfo;
+      }
+      renderChecklist();
+    }
+
+    function renderChecklist() {
+      const tourStep = player.planetIdx % SOLAR_BODIES.length;
+      tourCountEl.textContent = `${tourStep}/${SOLAR_BODIES.length - 1}`;
+      checklistEl.innerHTML = '';
+      SOLAR_BODIES.forEach((b, i) => {
+        const done = i < tourStep;
+        const current = i === tourStep;
+        const flagIcon = FLAG_EMOJI[b.historicFlag] || '🚀';
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-1 px-1.5 py-1 rounded-lg border ' + (
+          done
+            ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300/80'
+            : current
+              ? 'bg-cyan-500/20 border-cyan-400/60 text-amber-300 font-extrabold'
+              : 'bg-slate-800/40 border-slate-700/40 text-slate-400'
+        );
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'truncate';
+        nameSpan.textContent = `${done ? '✅ ' : (current ? '▶ ' : '')}${b.en}`;
+        const flagSpan = document.createElement('span');
+        flagSpan.className = 'shrink-0 text-xs';
+        flagSpan.textContent = flagIcon;
+        row.appendChild(nameSpan);
+        row.appendChild(flagSpan);
+        checklistEl.appendChild(row);
+      });
+    }
+
+    function resetGame() {
+      stopEngineSound();
+      score = 0;
+      bonusScore = 0;
+      level = 1;
+      levelPrevTarget = 0;
+      levelTarget = LEVEL_TARGETS[0];
+      levelTimeLeft = LEVEL_TIMES[0];
+      timerExpired = false;
+      streak = 0;
+      chances = 3;
+      levelHits = 0;
+      levelBonus = 0;
+      chancesUsedInLevel = 0;
+      document.getElementById('modal-stats').classList.add('hidden');
+      isPaused = false;
+      isLevelTransition = false;
+      document.getElementById('modal-btn').textContent = 'Play Again';
+      document.getElementById('pause-btn').textContent = '⏸️ Pause';
+      document.getElementById('pause-banner').classList.add('hidden');
+      isGameOver = false;
+      wasAligned = false;
+      particles = [];
+      floatingTexts = [];
+      collectibles = [];
+      fallingPhenomena = [];
+      phenomenonTimer = 0.7;
+      satellites = [];
+      satTimer = 2.0;
+      windActiveTimer = 0;
+      windCooldown = 3.0;
+      planets = [];
+
+      for (let i = 0; i < 8; i++) {
+        planets.push(makePlanet(i, planets[i - 1]));
+      }
+
+      player.state = 'orbit';
+      player.planetIdx = 0;
+      player.angle = -Math.PI / 2;
+      player.trail = [];
+      cameraY = 0;
+      targetCameraY = 0;
+      mathEqEl.textContent = '0 + 0 = 0';
+      document.getElementById('level-clear-badge').classList.add('hidden');
+      document.getElementById('level-banner').classList.add('hidden');
+      document.getElementById('ad-revive-btn').classList.add('hidden');
+      document.getElementById('speed-pill').classList.add('hidden');
+      timeupBarEl.classList.add('hidden');
+      tapHint.style.display = 'block';
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+      updateHUD();
+    }
+
+    function togglePause() {
+      if (isGameOver) return;
+      isPaused = !isPaused;
+      if (isPaused) stopEngineSound();
+      document.getElementById('pause-btn').textContent = isPaused ? '▶️ Resume' : '⏸️ Pause';
+      document.getElementById('pause-banner').classList.toggle('hidden', !isPaused);
+    }
+
+    function launchPlayer() {
+      if (isGameOver || isPaused || isLevelTransition || player.state !== 'orbit') return;
+      if (!introPlayed) {
+        introPlayed = true;
+        playSpaceIntroSound();
+      }
+      playJumpSound();
+      tapHint.style.display = 'none';
+      const p = planets[player.planetIdx];
+      const launchSpeed = 5.8 + Math.min(level - 1, 9) * 0.26;
+      const kmh = Math.round(launchSpeed * 5200 + level * 1800);
+      document.getElementById('speed-val').textContent = kmh.toLocaleString();
+      document.getElementById('speed-pill').classList.remove('hidden');
+      player.x = p.x + Math.cos(player.angle) * p.orbitR;
+      player.y = p.y + Math.sin(player.angle) * p.orbitR;
+      player.vx = Math.cos(player.angle) * launchSpeed;
+      player.vy = Math.sin(player.angle) * launchSpeed;
+      player.state = 'fly';
+      player.trail = [];
+    }
+
+    function returnToCurrentOrbit(message, color) {
+      stopEngineSound();
+      document.getElementById('speed-pill').classList.add('hidden');
+      const curr = planets[player.planetIdx];
+      player.state = 'orbit';
+      player.angle = -Math.PI / 2;
+      player.trail = [];
+      targetCameraY = curr.y - H * 0.76;
+      spawnParticles(curr.x, curr.y - curr.orbitR, color, 18);
+      addFloatingText(curr.x, curr.y - curr.orbitR - 14, message, color);
+      updateHUD();
+    }
+
+    function handleMiss() {
+      streak = 0;
+      if (chances > 0) {
+        chances--;
+        chancesUsedInLevel++;
+        playRescueSound();
+        returnToCurrentOrbit(`Jetpack Rescue! (${chances} left)`, '#fda4af');
+      } else {
+        isGameOver = true;
+        document.getElementById('speed-pill').classList.add('hidden');
+        updateHUD();
+        document.getElementById('modal-stats').classList.add('hidden');
+        document.getElementById('modal-emoji').textContent = '🚀';
+        document.getElementById('modal-title').textContent = 'Great Space Mission!';
+        document.getElementById('modal-desc').textContent = `You reached Level ${level} with ${score} points (+${bonusScore} bonus)!`;
+        const adBtn = document.getElementById('ad-revive-btn');
+        adBtn.classList.remove('hidden');
+        adBtn.disabled = false;
+        adBtn.textContent = '🎬 Watch Ad for +2 Chances (Demo)';
+        adBtn.onclick = () => {
+          adBtn.disabled = true;
+          let sec = 3;
+          adBtn.textContent = `📺 Playing Rewarded Ad... ${sec}s`;
+          const iv = setInterval(() => {
+            sec--;
+            if (sec > 0) {
+              adBtn.textContent = `📺 Playing Rewarded Ad... ${sec}s`;
+            } else {
+              clearInterval(iv);
+              isGameOver = false;
+              chances = 2;
+              modalOverlay.classList.add('hidden');
+              modalOverlay.classList.remove('flex');
+              returnToCurrentOrbit('🎬 +2 Chances Added!', '#fde047');
+            }
+          }, 1000);
+        };
+        document.getElementById('modal-btn').onclick = resetGame;
+        modalOverlay.classList.remove('hidden');
+        modalOverlay.classList.add('flex');
+      }
+    }
+
+    function isAimAligned() {
+      const curr = planets[player.planetIdx];
+      const next = planets[player.planetIdx + 1];
+      if (!curr || !next) return false;
+      const targetAngle = Math.atan2(next.y - curr.y, next.x - curr.x);
+      let diff = Math.abs(player.angle - targetAngle) % (Math.PI * 2);
+      if (diff > Math.PI) diff = Math.PI * 2 - diff;
+      return diff < 0.36;
+    }
+
+    function update(dt) {
+      // Keep fireworks/particles animating even during Level Complete screen!
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.03;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      if (isPaused || isLevelTransition) return;
+      cameraY += (targetCameraY - cameraY) * 0.08;
+
+      // Level Countdown Timer (starts after first tap / introPlayed)
+      if (introPlayed && !isGameOver && !timerExpired) {
+        levelTimeLeft -= dt;
+        if (levelTimeLeft <= 0) {
+          levelTimeLeft = 0;
+          timerExpired = true;
+          timeupBarEl.classList.remove('hidden');
+        }
+        const totalLvlTime = LEVEL_TIMES[Math.min(level - 1, LEVEL_TIMES.length - 1)];
+        timerValEl.textContent = `${formatTime(levelTimeLeft)} / ${formatTime(totalLvlTime)}`;
+      }
+
+      for (const g of galaxies) {
+        g.x += g.vx * dt;
+        g.rot += g.rotSpeed * dt;
+        if (g.x < -90) g.x = W + 90;
+        if (g.x > W + 90) g.x = -90;
+        if (g.cooldown > 0) g.cooldown -= dt;
+      }
+
+      for (const bh of blackHoles) {
+        bh.x += bh.vx * dt;
+        bh.rot += 1.5 * dt;
+        if (bh.x < -40) bh.x = W + 40;
+        if (bh.x > W + 40) bh.x = -40;
+        if (bh.cooldown > 0) bh.cooldown -= dt;
+      }
+
+      if (windActiveTimer > 0) {
+        windActiveTimer -= dt;
+        for (const ws of windStreaks) {
+          ws.x += ws.speed * dt;
+          if (ws.x > W + 60) ws.x = -60;
+        }
+      } else {
+        windCooldown -= dt;
+        if (windCooldown <= 0) {
+          triggerSolarWind();
+          windCooldown = 6.5 + Math.random() * 4.5;
+        }
+      }
+
+      phenomenonTimer -= dt;
+      if (phenomenonTimer <= 0) {
+        spawnFallingPhenomenon();
+        phenomenonTimer = 1.4 + Math.random() * 1.6;
+      }
+      for (let i = fallingPhenomena.length - 1; i >= 0; i--) {
+        const fp = fallingPhenomena[i];
+        fp.x += fp.vx * dt;
+        fp.y += fp.vy * dt;
+        fp.rot += 1.6 * dt;
+        fp.tail.push({ x: fp.x, y: fp.y });
+        if (fp.tail.length > 10) fp.tail.shift();
+        if (fp.x < -90 || fp.x > W + 90 || fp.y > cameraY + H + 90 || fp.hit) {
+          fallingPhenomena.splice(i, 1);
+        }
+      }
+
+      // Rotate real satellites orbiting around each planet!
+      for (const p of planets) {
+        for (const sat of p.orbitSats) {
+          sat.angle += sat.speed * dt;
+          if (sat.cooldown > 0) sat.cooldown -= dt;
+        }
+      }
+
+      if (player.state === 'orbit') {
+        const p = planets[player.planetIdx];
+        player.angle += p.speed * dt;
+        player.x = p.x + Math.cos(player.angle) * p.orbitR;
+        player.y = p.y + Math.sin(player.angle) * p.orbitR;
+
+        const aligned = isAimAligned();
+        if (aligned && !wasAligned) playAlignSound();
+        wasAligned = aligned;
+      } else if (player.state === 'fly') {
+        const step = dt * 60;
+        player.x += player.vx * step;
+        player.y += player.vy * step;
+        player.trail.push({ x: player.x, y: player.y });
+        if (player.trail.length > 14) player.trail.shift();
+        // Smooth camera follows the rocket across wide space gaps
+        targetCameraY = player.y - H * 0.58;
+
+        // Side hits add to background bonusScore only (Math Board stays pure +2 planet hops!)
+        // Draw Real Satellites orbiting their planets with name + flag!
+      for (let i = Math.max(0, player.planetIdx - 1); i < planets.length; i++) {
+        const p = planets[i];
+        for (const sat of p.orbitSats) {
+          const sx = p.x + Math.cos(sat.angle) * sat.orbitDist;
+          const sy = p.y + Math.sin(sat.angle) * sat.orbitDist;
+
+          // Faint satellite orbit ring
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, sat.orbitDist, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Satellite sprite
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = '#1d4ed8';
+          ctx.strokeStyle = '#93c5fd';
+          ctx.lineWidth = 1;
+          ctx.fillRect(-11, -3, 7, 6);
+          ctx.strokeRect(-11, -3, 7, 6);
+          ctx.fillRect(4, -3, 7, 6);
+          ctx.strokeRect(4, -3, 7, 6);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-3.5, -3.5, 7, 7);
+          ctx.restore();
+
+          ctx.font = '700 9px Inter, sans-serif';
+          ctx.fillStyle = '#bae6fd';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${sat.flag} ${sat.name}`, sx, sy - 9);
+        }
+      }
+
+      for (const c of collectibles) {
+          if (!c.collected && Math.hypot(player.x - c.x, player.y - c.y) < c.r + 18) {
+            c.collected = true;
+            playStarSparkleSound();
+            spawnParticles(c.x, c.y, '#fde047', 18);
+            addFloatingText(c.x, c.y - 10, 'Bonus +1 ✨', '#fde047');
+            addBonusPoint();
+          }
+        }
+
+        // Check collision with planet-orbiting satellites (LVL 1: info only; LVL 2+: -2 points!)
+        for (const p of planets) {
+          for (const sat of p.orbitSats) {
+            if (sat.cooldown > 0) continue;
+            const sx = p.x + Math.cos(sat.angle) * sat.orbitDist;
+            const sy = p.y + Math.sin(sat.angle) * sat.orbitDist;
+            if (Math.hypot(player.x - sx, player.y - sy) < 16) {
+              sat.cooldown = 2.0;
+              spawnParticles(sx, sy, '#38bdf8', 14);
+              factTitleEl.textContent = `🛰️ ${sat.flag} ${sat.name}`;
+              factDescEl.textContent = `Orbiting ${p.body.en} / ${p.body.hi}!`;
+              if (level >= 2) {
+                playPenaltySound();
+                const oldS = score;
+                score = Math.max(0, score - 2);
+                mathEqEl.textContent = `${oldS} - 2 = ${score}`;
+                mathBoard.classList.remove('math-pop');
+                void mathBoard.offsetWidth;
+                mathBoard.classList.add('math-pop');
+                addFloatingText(sx, sy - 12, `🛰️ ${sat.name} -2`, '#fb7185');
+                updateHUD();
+              } else {
+                addFloatingText(sx, sy - 12, `🛰️ ${sat.name}`, '#7dd3fc');
+              }
+            }
+          }
+        }
+
+        // Smash / break through obstacles while continuing forward!
+        for (const fp of fallingPhenomena) {
+          if (!fp.hit && Math.hypot(player.x - fp.x, player.y - fp.y) < fp.r + 18) {
+            fp.hit = true;
+            playShootingStarSound();
+            spawnParticles(fp.x, fp.y, fp.kind === 'big_asteroid' ? '#cbd5e1' : '#e879f9', 24);
+            addFloatingText(fp.x, fp.y - 12, `💥 ${formatLabel(fp.en, fp.hi)} +1`, '#f0abfc');
+            addBonusPoint();
+          }
+        }
+
+        const screenY = player.y - cameraY;
+
+        for (const bh of blackHoles) {
+          const bhy = ((bh.y - cameraY * 0.22) % H + H) % H;
+          if (bh.cooldown <= 0 && Math.hypot(player.x - bh.x, screenY - bhy) < bh.r + 18) {
+            bh.cooldown = 4;
+            addBonusPoint();
+            playShootingStarSound();
+            returnToCurrentOrbit(`${formatLabel('Black Hole', 'ब्लैक होल')} Bonus +1`, '#fb923c');
+            return;
+          }
+        }
+
+        for (const g of galaxies) {
+          const gy = ((g.y - cameraY * 0.25) % H + H) % H;
+          if (g.cooldown <= 0 && Math.hypot(player.x - g.x, screenY - gy) < 38) {
+            g.cooldown = 3;
+            playStarSparkleSound();
+            spawnParticles(player.x, player.y, '#c084fc', 16);
+            addFloatingText(player.x, player.y - 12, `${formatLabel(g.en, g.hi)} Bonus +1`, '#d8b4fe');
+            addBonusPoint();
+          }
+        }
+
+        // Strict Next-Planet Landing Only!
+        let landed = false;
+        const nextIdx = player.planetIdx + 1;
+        const tp = planets[nextIdx];
+        if (tp) {
+          const dist = Math.hypot(player.x - tp.x, player.y - tp.y);
+          if (dist <= tp.orbitR + 15) {
+            document.getElementById('speed-pill').classList.add('hidden');
+            player.state = 'orbit';
+            player.planetIdx = nextIdx;
+            player.angle = Math.atan2(player.y - tp.y, player.x - tp.x);
+            player.trail = [];
+            landed = true;
+
+            streak++;
+            levelHits++;
+            const pts = 10;
+            const mission = getCurrentMission();
+            tp.flag = mission.flag;
+            tp.flagMission = mission.name;
+            playLandSound();
+            spawnParticles(tp.x, tp.y, tp.body.core, 22);
+            addFloatingText(tp.x, tp.y - tp.orbitR - 16, `${formatLabel(tp.body.en, tp.body.hi)} +${pts} 👏`, '#7dd3fc');
+            addScoreWithMath(pts);
+
+            targetCameraY = tp.y - H * 0.76;
+
+            while (planets.length - player.planetIdx < 7) {
+              planets.push(makePlanet(planets.length, planets[planets.length - 1]));
+            }
+            updateHUD();
+          }
+        }
+
+        if (!landed) {
+          const nextP = planets[player.planetIdx + 1];
+          const passedTooFarUp = nextP && (player.y < nextP.y - H * 0.65);
+          if (player.x < -40 || player.x > W + 40 || passedTooFarUp || screenY > H + 60) {
+            handleMiss();
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.03;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.85;
+        ft.life -= 0.02;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    function drawFlag(fx, fy, code) {
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx, fy - 18);
+      ctx.stroke();
+
+      if (code === 'IN') {
+        ctx.fillStyle = '#f97316'; ctx.fillRect(fx, fy - 18, 15, 3.5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(fx, fy - 14.5, 15, 3.5);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(fx, fy - 11, 15, 3.5);
+      } else if (code === 'RU') {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(fx, fy - 18, 15, 3.5);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(fx, fy - 14.5, 15, 3.5);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(fx, fy - 11, 15, 3.5);
+      } else if (code === 'JP') {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(fx, fy - 18, 15, 10);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.arc(fx + 7.5, fy - 13, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (code === 'CN') {
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(fx, fy - 18, 15, 10);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(fx + 4, fy - 15, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (code === 'EU') {
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(fx, fy - 18, 15, 10);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(fx + 7.5, fy - 13, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // US / NASA
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(fx, fy - 18, 15, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(fx, fy - 15, 15, 2);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(fx, fy - 18, 7, 5.5);
+      }
+    }
+
+    function drawPlanetBody(p) {
+      const { x, y, radius: r, body } = p;
+      ctx.save();
+
+      if (body.id === 'sun') {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
+        ctx.lineWidth = 2.2;
+        for (let a = 0; a < 12; a++) {
+          const ang = (a * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(ang) * (r + 3), y + Math.sin(ang) * (r + 3));
+          ctx.lineTo(x + Math.cos(ang) * (r + 10), y + Math.sin(ang) * (r + 10));
+          ctx.stroke();
+        }
+      }
+
+      const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.25, body.core);
+      grad.addColorStop(1, body.rim);
+
+      ctx.fillStyle = grad;
+      ctx.shadowColor = body.glow;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      if (body.id === 'earth') {
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.3, y - r * 0.15, r * 0.38, r * 0.25, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(x + r * 0.35, y + r * 0.25, r * 0.32, r * 0.22, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (body.id === 'jupiter') {
+        ctx.fillStyle = 'rgba(154, 52, 18, 0.35)';
+        ctx.fillRect(x - r, y - r * 0.45, r * 2, r * 0.22);
+        ctx.fillRect(x - r, y + r * 0.1, r * 2, r * 0.22);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(x + r * 0.25, y + r * 0.2, r * 0.24, r * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (body.id === 'mars' || body.id === 'moon' || body.id === 'mercury') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.beginPath(); ctx.arc(x - r * 0.32, y - r * 0.2, r * 0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + r * 0.28, y + r * 0.28, r * 0.14, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
+
+      if (body.id === 'saturn') {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = 'rgba(253, 230, 138, 0.78)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.68, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (body.id === 'uranus') {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(1.1);
+        ctx.strokeStyle = 'rgba(165, 243, 252, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.45, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      for (const g of galaxies) {
+        const gy = ((g.y - cameraY * 0.25) % H + H) % H;
+        ctx.save();
+        ctx.translate(g.x, gy);
+        ctx.rotate(g.rot);
+        const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, g.rx);
+        grad.addColorStop(0, g.c1);
+        grad.addColorStop(0.55, g.c2);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.scale(1, g.ry / g.rx);
+        ctx.beginPath();
+        ctx.arc(0, 0, g.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = '800 10px Inter, sans-serif';
+        ctx.fillStyle = 'rgba(233, 213, 255, 0.85)';
+        ctx.textAlign = 'center';
+        ctx.fillText(formatLabel(g.en, g.hi), g.x, gy + g.ry + 11);
+      }
+
+      for (const bh of blackHoles) {
+        const bhy = ((bh.y - cameraY * 0.22) % H + H) % H;
+        ctx.save();
+        ctx.translate(bh.x, bhy);
+        ctx.rotate(bh.rot);
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.8)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, bh.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.arc(0, 0, bh.r - 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = '800 10px Inter, sans-serif';
+        ctx.fillStyle = 'rgba(253, 186, 116, 0.9)';
+        ctx.textAlign = 'center';
+        ctx.fillText(formatLabel('Black Hole', 'ब्लैक होल'), bh.x, bhy + bh.r + 17);
+      }
+
+      for (const s of bgStars) {
+        s.alpha += s.twinkle;
+        if (s.alpha > 0.9 || s.alpha < 0.2) s.twinkle *= -1;
+        const sy = ((s.y - cameraY * 0.18) % H + H) % H;
+        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (windActiveTimer > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1.6;
+        for (const ws of windStreaks) {
+          ctx.globalAlpha = ws.alpha;
+          ctx.beginPath();
+          ctx.moveTo(ws.x, ws.y);
+          ctx.lineTo(ws.x - ws.len, ws.y + 4);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.font = '800 11px Inter, sans-serif';
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.95)';
+        ctx.textAlign = 'left';
+        ctx.fillText(`💨 ${formatLabel('Solar Wind', 'सौर तूफ़ान')}`, 14, 72);
+      }
+
+      ctx.save();
+      ctx.translate(0, -cameraY);
+
+      for (const fp of fallingPhenomena) {
+        if (fp.kind === 'big_asteroid') {
+          ctx.save();
+          ctx.translate(fp.x, fp.y);
+          ctx.rotate(fp.rot);
+          const rg = ctx.createRadialGradient(-5, -5, 2, 0, 0, fp.r);
+          rg.addColorStop(0, '#cbd5e1');
+          rg.addColorStop(0.6, '#64748b');
+          rg.addColorStop(1, '#334155');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(-20, -8);
+          ctx.lineTo(-6, -21);
+          ctx.lineTo(14, -16);
+          ctx.lineTo(22, -2);
+          ctx.lineTo(15, 16);
+          ctx.lineTo(-5, 20);
+          ctx.lineTo(-21, 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.beginPath(); ctx.arc(-6, -4, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(8, 5, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else {
+          for (let i = 0; i < fp.tail.length; i++) {
+            const t = fp.tail[i];
+            const a = ((i + 1) / fp.tail.length) * 0.55;
+            if (fp.kind === 'comet') ctx.fillStyle = `rgba(103, 232, 249, ${a})`;
+            else if (fp.kind === 'meteor') ctx.fillStyle = `rgba(251, 146, 60, ${a})`;
+            else ctx.fillStyle = `rgba(232, 121, 249, ${a})`;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 2 + (i / fp.tail.length) * (fp.r * 0.55), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = fp.kind === 'comet' ? '#a5f3fc' : (fp.kind === 'meteor' ? '#fdba74' : '#f5d0fe');
+          ctx.shadowColor = fp.kind === 'comet' ? '#22d3ee' : (fp.kind === 'meteor' ? '#f97316' : '#d946ef');
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(fp.x, fp.y, fp.r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.font = '800 10px Inter, sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(formatLabel(fp.en, fp.hi), fp.x, fp.y - fp.r - 6);
+      }
+
+      // Rocket-shaped Aim Pointer (glows GOLD when aligned!)
+      if (player.state === 'orbit' && !isGameOver) {
+        const aligned = isAimAligned();
+        const len = aligned ? 46 : 32;
+        const ax = player.x + Math.cos(player.angle) * len;
+        const ay = player.y + Math.sin(player.angle) * len;
+        ctx.strokeStyle = aligned ? '#fde047' : 'rgba(125, 211, 252, 0.55)';
+        ctx.lineWidth = aligned ? 3 : 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Mini rocket nosecone tip at the end of aim line
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(player.angle + Math.PI / 2);
+        ctx.fillStyle = aligned ? '#fde047' : '#7dd3fc';
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(4.5, 4);
+        ctx.lineTo(-4.5, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const c of collectibles) {
+        if (c.collected) continue;
+        c.pulse += 0.08;
+        const scale = 1 + Math.sin(c.pulse) * 0.14;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const a1 = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+          const a2 = a1 + Math.PI / 5;
+          ctx.lineTo(Math.cos(a1) * c.r, Math.sin(a1) * c.r);
+          ctx.lineTo(Math.cos(a2) * (c.r * 0.45), Math.sin(a2) * (c.r * 0.45));
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Dotted Distance Line (km) between Current Planet and Next Planet
+      const currP = planets[player.planetIdx];
+      const nextP = planets[player.planetIdx + 1];
+      if (currP && nextP) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(currP.x, currP.y);
+        ctx.lineTo(nextP.x, nextP.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const mx = (currP.x + nextP.x) / 2;
+        const my = (currP.y + nextP.y) / 2;
+        const distLabel = currP.body.distNext || '50M km';
+        ctx.font = '700 10px Inter, sans-serif';
+        const tw = ctx.measureText(distLabel).width + 12;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(mx - tw / 2, my - 9, tw, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#7dd3fc';
+        ctx.textAlign = 'center';
+        ctx.fillText(distLabel, mx, my + 3.5);
+        ctx.restore();
+      }
+
+      for (let i = Math.max(0, player.planetIdx - 2); i < planets.length; i++) {
+        const p = planets[i];
+        const isNext = i === player.planetIdx + 1;
+        ctx.strokeStyle = isNext ? 'rgba(253, 224, 71, 0.6)' : 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = isNext ? 2.5 : 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.orbitR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawPlanetBody(p);
+        if (p.flag) {
+          drawFlag(p.x, p.y - p.radius, p.flag);
+          if (p.flagMission) {
+            ctx.font = '700 9px Inter, sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.textAlign = 'left';
+            ctx.fillText(p.flagMission, p.x + 18, p.y - p.radius - 9);
+          }
+        }
+
+        ctx.font = '800 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isNext ? '#fde047' : '#f1f5f9';
+        ctx.fillText(formatLabel(p.body.en, p.body.hi), p.x, p.y + p.radius + 16);
+      }
+
+      for (let i = 0; i < player.trail.length; i++) {
+        const t = player.trail[i];
+        const alpha = (i + 1) / player.trail.length * 0.5;
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 4 + (i / player.trail.length) * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const mission = getCurrentMission();
+      const craftAngle = player.state === 'fly'
+        ? Math.atan2(player.vy, player.vx)
+        : player.angle;
+      const craftScale = level >= 8 ? 1.42 : (level >= 5 ? 1.28 : (level >= 3 ? 1.16 : 1.0));
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(craftAngle + Math.PI / 2);
+      ctx.scale(craftScale, craftScale);
+
+      // Main thruster flame
+      ctx.fillStyle = player.state === 'fly' ? '#f97316' : '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-4, 8);
+      ctx.lineTo(0, player.state === 'fly' ? 20 : 13);
+      ctx.lineTo(4, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      if (level >= 8) {
+        // Mega Cosmic Starship (Level 8-10) with twin side boosters!
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-10, -2, 4, 11);
+        ctx.fillRect(6, -2, 4, 11);
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath(); ctx.moveTo(-9, 9); ctx.lineTo(-8, 16); ctx.lineTo(-7, 9); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(7, 9); ctx.lineTo(8, 16); ctx.lineTo(9, 9); ctx.fill();
+      }
+
+      if (level >= 5) {
+        // Powerful Spaceplane / Heavy Cruiser wings
+        ctx.fillStyle = mission.color;
+        ctx.beginPath();
+        ctx.moveTo(-15, 7); ctx.lineTo(-3, -3); ctx.lineTo(-3, 7); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(15, 7); ctx.lineTo(3, -3); ctx.lineTo(3, 7); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = mission.color;
+        ctx.beginPath();
+        ctx.moveTo(-8, 8); ctx.lineTo(-4, 2); ctx.lineTo(-4, 8); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(8, 8); ctx.lineTo(4, 2); ctx.lineTo(4, 8); ctx.closePath(); ctx.fill();
+      }
+
+      // Rocket hull
+      ctx.fillStyle = '#f8fafc';
+      ctx.shadowColor = mission.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(5.5, -1);
+      ctx.lineTo(5, 8);
+      ctx.lineTo(-5, 8);
+      ctx.lineTo(-5.5, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = mission.color;
+      ctx.beginPath();
+      ctx.arc(0, -3, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      for (const ft of floatingTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    let lastTime = 0;
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+      update(dt);
+      draw();
+      animId = requestAnimationFrame(loop);
+    }
+
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#retry-timer-btn') || e.target.closest('#resume-btn')) return;
+      e.preventDefault();
+      launchPlayer();
+    });
+
+    document.getElementById('retry-timer-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      levelTimeLeft = LEVEL_TIMES[Math.min(level - 1, LEVEL_TIMES.length - 1)];
+      timerExpired = false;
+      timeupBarEl.classList.add('hidden');
+      checkLevelProgression();
+      updateHUD();
+    });
+
+    document.getElementById('pause-btn').addEventListener('click', togglePause);
+    document.getElementById('resume-btn').addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); togglePause(); return; }
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        launchPlayer();
+      }
+    });
+
+    document.getElementById('lang-btn').addEventListener('click', () => {
+      langMode = langMode === 'both' ? 'hi' : (langMode === 'hi' ? 'en' : 'both');
+      document.getElementById('lang-btn').textContent = LANG_LABELS[langMode];
+      updateHUD();
+    });
+
+    document.getElementById('sound-btn').addEventListener('click', () => {
+      soundOn = !soundOn;
+      if (!soundOn) stopEngineSound();
+      document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      introPlayed = false;
+      resetGame();
+    });
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      initSpaceBackdrop();
+    });
+
+    window.onload = () => {
+      loadBest();
+      resizeCanvas();
+      initSpaceBackdrop();
+      resetGame();
+      if (animId) cancelAnimationFrame(animId);
+      lastTime = performance.now();
+      animId = requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
