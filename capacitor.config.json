@@ -1,0 +1,9 @@
+{
+  "appId": "com.orbittap.game",
+  "appName": "Orbit Tap",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#030712"
+  }
+}
