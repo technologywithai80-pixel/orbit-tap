@@ -1,2 +1,2 @@
 # orbit-tap
-New Astrology Game 
+Solar System Tap Game 
