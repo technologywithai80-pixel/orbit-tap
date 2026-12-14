@@ -37,6 +37,11 @@ jobs:
       - run: npx cap sync android
       - name: Build Debug APK
         working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleDebug
       - name: Build Signed Release AAB
         working-directory: android
