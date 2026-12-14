@@ -26,9 +26,7 @@ jobs:
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
-            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release.keystore"
-          fi
+          node -e "const s=(process.env.SIGNING_KEYSTORE_BASE64||'').replace(/\s+/g,''); if(s.length<100){console.error('Bad secret length:',s.length);process.exit(1);} require('fs').writeFileSync(process.env.GITHUB_WORKSPACE+'/release.keystore', Buffer.from(s,'base64'));"
       - name: Configure AdMob & Signing
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
