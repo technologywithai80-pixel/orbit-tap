@@ -41,13 +41,15 @@ if (fs.existsSync(varsPath)) {
   fs.writeFileSync(varsPath, varsGradle);
 }
 
-// 4. Optional Release Keystore signing if KEYSTORE_PATH is provided by GitHub Actions
+// 4. Release Keystore signing appended cleanly at end of app/build.gradle
 const keystorePath = process.env.KEYSTORE_PATH;
 if (keystorePath && fs.existsSync(keystorePath)) {
   const appGradlePath = path.join('android', 'app', 'build.gradle');
-  let appGradle = fs.readFileSync(appGradlePath, 'utf8');
+  const appGradle = fs.readFileSync(appGradlePath, 'utf8');
   if (!appGradle.includes('signingConfigs')) {
-    const signingBlock = `
+    const signingAppendix = `
+
+android {
     signingConfigs {
         release {
             storeFile file(System.getenv("KEYSTORE_PATH"))
@@ -56,13 +58,14 @@ if (keystorePath && fs.existsSync(keystorePath)) {
             keyPassword System.getenv("KEY_PASSWORD")
         }
     }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
+}
 `;
-    appGradle = appGradle.replace('buildTypes {', signingBlock + '\n    buildTypes {');
-    appGradle = appGradle.replace(
-      'release {',
-      'release {\n            signingConfig signingConfigs.release'
-    );
-    fs.writeFileSync(appGradlePath, appGradle);
+    fs.appendFileSync(appGradlePath, signingAppendix);
     console.log('Release signing configured from environment secrets.');
   }
 }
