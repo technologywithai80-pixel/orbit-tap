@@ -71,3 +71,14 @@ android {
 }
 
 console.log('Android + AdMob configuration complete!');
+// 5. Set registered package name, versionCode and versionName
+const gradleFile = path.join('android', 'app', 'build.gradle');
+if (fs.existsSync(gradleFile)) {
+  let gradle = fs.readFileSync(gradleFile, 'utf8');
+  gradle = gradle
+    .replace(/namespace\s+"[^"]+"/, 'namespace "com.orbittap.game"')
+    .replace(/applicationId\s+"[^"]+"/, 'applicationId "com.orbittap.game"')
+    .replace(/versionCode\s+\d+/, 'versionCode 3')
+    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.2"');
+  fs.writeFileSync(gradleFile, gradle);
+}
