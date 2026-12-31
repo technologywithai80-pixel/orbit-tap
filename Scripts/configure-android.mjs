@@ -69,5 +69,13 @@ android {
     console.log('Release signing configured from environment secrets.');
   }
 }
-
+// 5. Bump Android versionCode and versionName
+const gradleFile = path.join('android', 'app', 'build.gradle');
+if (fs.existsSync(gradleFile)) {
+  let gradle = fs.readFileSync(gradleFile, 'utf8');
+  gradle = gradle
+    .replace(/versionCode\s+\d+/, 'versionCode 2')
+    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.1"');
+  fs.writeFileSync(gradleFile, gradle);
+}
 console.log('Android + AdMob configuration complete!');
